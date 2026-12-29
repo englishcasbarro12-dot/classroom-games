@@ -387,6 +387,7 @@
     let domTurn = 'V';       // 'V' (Vertical) or 'H' (Horizontal)
 
     let goCaptures = { B: 0, W: 0 };
+    let goHistory = []; // board positions, for the simple ko rule
     let moveHistory = [];
     let hoveredElement = null; // { type: 'intersection'|'cell', r, c }
 
@@ -404,6 +405,7 @@
       dualSubTurn = 'go';
       goCaptures = { B: 0, W: 0 };
       moveHistory = [];
+      goHistory = [goPositionKey()];
 
       updateUI();
       renderBoard();
@@ -655,11 +657,18 @@
 
     // --- STREAMING_CHUNK:Implementing Go rule engine (liberties, groups, captures)... ---
     // GO ENGINE LOGIC
+    function goPositionKey() {
+      return goGrid.map(row => row.map(v => v || '.').join('')).join('/');
+    }
+
     function playGoStone(r, c) {
       if (goGrid[r][c] !== null) return false;
 
       const color = goTurn;
       const opponentColor = color === 'B' ? 'W' : 'B';
+      // Snapshot so an illegal ko or suicide can be rolled back cleanly.
+      const snapshotGrid = goGrid.map(row => row.slice());
+      const snapshotCaptures = { B: goCaptures.B, W: goCaptures.W };
 
       // 1. Temporarily place stone
       goGrid[r][c] = color;
@@ -695,6 +704,16 @@
         }
         sound.playStone();
       }
+
+      // Simple ko: a move may not recreate the position before the opponent's last move.
+      const afterKey = goPositionKey();
+      if (goHistory.length >= 2 && afterKey === goHistory[goHistory.length - 2]) {
+        goGrid = snapshotGrid;
+        goCaptures = snapshotCaptures;
+        logMessage(`Illegal move: ko at (${r}, ${c}). Recapturing there would repeat the board — play elsewhere first.`, 'warning');
+        return false;
+      }
+      goHistory.push(afterKey);
 
       // Record History
       logMessage(`Go: ${color === 'B' ? 'Black' : 'White'} placed at (${r}, ${c})${capturedStones.length ? ` [Captured ${capturedStones.length}]` : ''}`, 'go');
@@ -893,6 +912,7 @@
     // Pass Go Turn
     document.getElementById('passGoBtn').addEventListener('click', () => {
       logMessage(`Go: ${goTurn === 'B' ? 'Black' : 'White'} passed their turn.`, 'go');
+      goHistory.push(goPositionKey()); // a pass lifts any ko ban
       goTurn = goTurn === 'B' ? 'W' : 'B';
       if (activeMode === 'dual') {
         dualSubTurn = 'dom';

@@ -37,20 +37,20 @@
         <label style="font-weight:bold;">Choose Board Size:</label>
         <select id="sizeSelect" onchange="initGame()">
             <optgroup label="Micro & Strip Boards (Surreal Basics)">
-                <option value="1x1">1 x 1 (Day 0 Base Case, Value: 0)</option>
-                <option value="1x2">1 x 2 (Value: -1, Advantage Right)</option>
-                <option value="2x1">2 x 1 (Value: +1, Advantage Left)</option>
-                <option value="1x3">1 x 3 (Value: -2)</option>
-                <option value="3x1">3 x 1 (Value: +2)</option>
+                <option value="1x1">1 x 1 — value 0 (nobody can move)</option>
+                <option value="1x2">1 x 2 — value -1 (Right wins)</option>
+                <option value="2x1">2 x 1 — value +1 (Left wins)</option>
+                <option value="1x3">1 x 3 — value -1 (Right wins)</option>
+                <option value="3x1">3 x 1 — value +1 (Left wins)</option>
             </optgroup>
             <optgroup label="Small Boards (Day 2-3 Games)">
-                <option value="2x2">2 x 2 (Balanced Zero Game)</option>
-                <option value="2x3">2 x 3 (Favors Right / -1/2 Position)</option>
-                <option value="3x2">3 x 2 (Favors Left / +1/2 Position)</option>
-                <option value="3x3">3 x 3 (Odd Grid / Fuzzy Zero)</option>
+                <option value="2x2">2 x 2 — first player wins (value {1 | -1})</option>
+                <option value="2x3">2 x 3 — first player wins</option>
+                <option value="3x2">3 x 2 — first player wins</option>
+                <option value="3x3">3 x 3 — first player wins (fuzzy)</option>
             </optgroup>
             <optgroup label="Standard Classroom Grids">
-                <option value="4x4" selected>4 x 4 (Standard Balanced Grid)</option>
+                <option value="4x4" selected>4 x 4 — first player wins</option>
                 <option value="5x5">5 x 5 (Large Odd Grid)</option>
                 <option value="6x6">6 x 6 (Complex Strategy)</option>
             </optgroup>
@@ -69,10 +69,13 @@
         // Immediately check if the initial board has no valid moves for the starting player
         gridState = []; for (var r = 0; r < rows; r++) { gridState.push(new Array(cols).fill(0)); }
         
-        if (!hasAvailableMoves()) {
+        if (!hasAvailableMoves("V")) {
+            // Left (vertical) cannot move at all: Right wins unless Right cannot move either.
             gameOver = true;
             document.getElementById("statusBar").className = "status-bar game-over";
-            document.getElementById("statusText").innerText = "🎉 GAME OVER! Neither player can move (Base Case Value = 0)";
+            document.getElementById("statusText").innerText = hasAvailableMoves("H")
+                ? "🎉 GAME OVER! Left (Vertical - Green) has no move — Right Wins!"
+                : "🎉 GAME OVER! Neither player can move (Value = 0)";
         } else {
             document.getElementById("statusBar").className = "status-bar v-turn";
             document.getElementById("statusText").innerText = "Left's Turn (Vertical - Green)";
@@ -137,10 +140,14 @@
         }
         renderBoard();
     }
-    function hasAvailableMoves() {
+    function hasAvailableMoves(player) {
+        player = player || turn;
+        var dr = player === "V" ? 1 : 0, dc = player === "V" ? 0 : 1;
         for (var r = 0; r < rows; r++) {
             for (var c = 0; c < cols; c++) {
-                if (gridState[r][c] === 0) { var n = getNeighbor(r, c); if (n.r < rows && n.c < cols && gridState[n.r][n.c] === 0) return true; }
+                if (gridState[r][c] !== 0) continue;
+                var nr = r + dr, nc = c + dc;
+                if (nr < rows && nc < cols && gridState[nr][nc] === 0) return true;
             }
         }
         return false;
