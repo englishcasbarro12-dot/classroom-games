@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classroom Games</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f1f5f9; color: #0f172a; line-height: 1.5;
+  }
+  header {
+    background: linear-gradient(135deg, #1e293b, #312e81); color: #fff;
+    padding: 40px 20px 34px; text-align: center;
+  }
+  header h1 { margin: 0 0 6px; font-size: 1.9rem; letter-spacing: -0.02em; }
+  header p { margin: 0; color: #cbd5e1; font-size: 0.95rem; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 18px 60px; }
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+  .card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+    padding: 18px; display: flex; flex-direction: column; gap: 8px;
+    box-shadow: 0 1px 2px rgba(15,23,42,.06);
+  }
+  .tag {
+    align-self: flex-start; font-size: 0.7rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; padding: 3px 9px; border-radius: 999px;
+    background: #eef2ff; color: #4338ca;
+  }
+  .card h2 { margin: 0; font-size: 1.08rem; }
+  .card p { margin: 0; font-size: 0.9rem; color: #475569; flex-grow: 1; }
+  .play {
+    display: inline-block; text-align: center; text-decoration: none; font-weight: 700;
+    font-size: 0.92rem; padding: 10px 14px; border-radius: 9px;
+    background: #4f46e5; color: #fff; margin-top: 6px;
+  }
+  .play:hover { background: #4338ca; }
+  .note {
+    margin-top: 26px; font-size: 0.82rem; color: #64748b;
+  }
+  footer { text-align: center; font-size: 0.78rem; color: #94a3b8; padding: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Classroom Games</h1>
+  <p>Quick strategy games for class — nothing to install, play in any browser</p>
+</header>
+
+<main>
+  <div class="grid">
+    <article class="card">
+      <span class="tag">Two games in one</span>
+      <h2>Dual-Game Board: Go &amp; Domineering</h2>
+      <p>One 9&times;9 board of squares doubles as a 10&times;10 grid of intersections. Play Go on the points, Domineering on the cells — separately or in synced turns. Go has captures and suicide checking.</p>
+      <a class="play" href="games/dual-game-go-domineering.html">Play</a>
+    </article>
+
+    <article class="card">
+      <span class="tag">Combinatorial game theory</span>
+      <h2>Domineering: Partisan Game</h2>
+      <p>Left (green) lays dominoes vertically, Right (blue) lays them horizontally; the last move wins. Board sizes run from 1&times;1 base cases up to 6&times;6 — handy for talking about game values.</p>
+      <a class="play" href="games/domineering-game-2.html">Play</a>
+    </article>
+  </div>
+
+  <p class="note">Built as plain HTML — works on a phone, tablet, or classroom laptop. No sign-in, no ads, no tracking.</p>
+</main>
+
+<footer>Classroom Games</footer>
+</body>
+</html>

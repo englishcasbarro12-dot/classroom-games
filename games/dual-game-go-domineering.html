@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dual-Game Board: Go & Domineering</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      user-select: none;
+    }
+    
+    /* Board wood texture & styling */
+    .board-surface {
+      background: #e4ad6d;
+      background-image: 
+        radial-gradient(ellipse at center, rgba(255,255,255,0.15) 0%, rgba(0,0,0,0.15) 100%),
+        repeating-linear-gradient(45deg, rgba(160, 82, 45, 0.05) 0px, rgba(160, 82, 45, 0.05) 2px, transparent 2px, transparent 10px);
+      box-shadow: 0 20px 30px -10px rgba(0, 0, 0, 0.4), inset 0 0 15px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Custom Scrollbar for side panels */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(0,0,0,0.05);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0,0,0,0.2);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0,0,0,0.3);
+    }
+
+    /* Smooth transitions for interactive elements */
+    .stone, .domino-tile {
+      transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between overflow-x-hidden">
+
+  <!-- Top Navigation & Header -->
+  <header class="bg-slate-800/80 backdrop-blur-md border-b border-slate-700/60 sticky top-0 z-30 px-4 py-3 shadow-lg">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-600 to-indigo-600 flex items-center justify-center font-black text-xl shadow-md border border-amber-400/30">
+          ☯
+        </div>
+        <div>
+          <h1 class="text-xl font-bold bg-gradient-to-r from-amber-200 via-indigo-200 to-white bg-clip-text text-transparent">
+            Dual-Game Board
+          </h1>
+          <p class="text-xs text-slate-400">Go (Intersections) + Domineering (Grid Cells)</p>
+        </div>
+      </div>
+
+      <!-- Turn & Status Indicators -->
+      <div class="flex items-center space-x-3 bg-slate-900/80 p-1.5 rounded-xl border border-slate-700/80">
+        <!-- Go Status -->
+        <div id="goStatusBadge" class="flex items-center space-x-2 px-3 py-1.5 rounded-lg transition-all duration-200">
+          <span class="text-xs uppercase font-bold tracking-wider text-slate-400">Go:</span>
+          <span id="goTurnIndicator" class="w-4 h-4 rounded-full border border-slate-400 bg-black inline-block shadow-sm"></span>
+          <span id="goTurnText" class="text-xs font-semibold text-slate-200">Black</span>
+        </div>
+        <div class="h-5 w-px bg-slate-700"></div>
+        <!-- Domineering Status -->
+        <div id="domStatusBadge" class="flex items-center space-x-2 px-3 py-1.5 rounded-lg transition-all duration-200">
+          <span class="text-xs uppercase font-bold tracking-wider text-slate-400">Domineering:</span>
+          <span id="domTurnIndicator" class="w-3 h-5 rounded-sm bg-indigo-500 inline-block shadow-sm"></span>
+          <span id="domTurnText" class="text-xs font-semibold text-indigo-300">Vertical (Blue)</span>
+        </div>
+      </div>
+
+      <!-- Quick Action Controls -->
+      <div class="flex items-center space-x-2">
+        <button id="rulesBtn" class="px-3 py-1.5 text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg transition border border-slate-600 flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          Rules
+        </button>
+        <button id="resetBtn" class="px-3 py-1.5 text-xs font-medium bg-rose-600/80 hover:bg-rose-500 text-white rounded-lg transition border border-rose-500/50 shadow-sm flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          Reset Game
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Layout -->
+  <main class="max-w-7xl mx-auto px-4 py-6 w-full flex-grow flex flex-col lg:flex-row gap-6 items-start justify-center">
+    
+    <!-- Left Sidebar: Controls & Game Modes -->
+    <aside class="w-full lg:w-80 flex flex-col gap-4">
+      
+      <!-- Active Turn Selection Tabs -->
+      <div class="bg-slate-800 border border-slate-700/80 rounded-2xl p-4 shadow-xl">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center justify-between">
+          <span>Active Game Control</span>
+          <span id="turnModeBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-900/60 text-indigo-300 border border-indigo-700">Dual Mode</span>
+        </h2>
+        
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-900 p-1.5 rounded-xl border border-slate-700/60 mb-4">
+          <button id="modeGoBtn" class="py-2 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-white flex flex-col items-center gap-1">
+            <span class="text-base">⚫</span>
+            <span>Go Only</span>
+          </button>
+          <button id="modeDualBtn" class="py-2 text-xs font-semibold rounded-lg transition-all bg-indigo-600 text-white shadow flex flex-col items-center gap-1">
+            <span class="text-base">☯</span>
+            <span>Dual Sync</span>
+          </button>
+          <button id="modeDomBtn" class="py-2 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-white flex flex-col items-center gap-1">
+            <span class="text-base">▮</span>
+            <span>Domineering</span>
+          </button>
+        </div>
+
+        <!-- Layer Visibility Toggles -->
+        <div class="space-y-2 border-t border-slate-700/60 pt-3">
+          <label class="text-xs font-semibold text-slate-300 block mb-1">Layer Visibility</label>
+          <div class="flex items-center justify-between bg-slate-900/60 px-3 py-2 rounded-lg border border-slate-700/40">
+            <span class="text-xs text-slate-300 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span> Go Stones Layer
+            </span>
+            <input type="checkbox" id="toggleGoLayer" checked class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
+          </div>
+          <div class="flex items-center justify-between bg-slate-900/60 px-3 py-2 rounded-lg border border-slate-700/40">
+            <span class="text-xs text-slate-300 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded bg-indigo-500"></span> Domineering Layer
+            </span>
+            <input type="checkbox" id="toggleDomLayer" checked class="w-4 h-4 accent-indigo-500 rounded cursor-pointer">
+          </div>
+        </div>
+      </div>
+
+      <!-- Go Specific Controls -->
+      <div class="bg-slate-800 border border-slate-700/80 rounded-2xl p-4 shadow-xl space-y-3">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+          <span>⚪ Go Mechanics</span>
+        </h3>
+        
+        <div class="grid grid-cols-2 gap-2 text-center">
+          <div class="bg-slate-900/80 p-2.5 rounded-xl border border-slate-700/50">
+            <p class="text-[10px] uppercase font-bold text-slate-400">Black Captured</p>
+            <p id="blackCaptures" class="text-xl font-extrabold text-amber-200">0</p>
+          </div>
+          <div class="bg-slate-900/80 p-2.5 rounded-xl border border-slate-700/50">
+            <p class="text-[10px] uppercase font-bold text-slate-400">White Captured</p>
+            <p id="whiteCaptures" class="text-xl font-extrabold text-amber-200">0</p>
+          </div>
+        </div>
+
+        <button id="passGoBtn" class="w-full py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs font-semibold border border-slate-600 transition flex items-center justify-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
+          Pass Go Turn
+        </button>
+      </div>
+
+      <!-- Domineering Specific Stats -->
+      <div class="bg-slate-800 border border-slate-700/80 rounded-2xl p-4 shadow-xl space-y-3">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+          <span>▮ Domineering Stats</span>
+        </h3>
+        
+        <div class="grid grid-cols-2 gap-2 text-center">
+          <div class="bg-slate-900/80 p-2.5 rounded-xl border border-slate-700/50">
+            <p class="text-[10px] uppercase font-bold text-indigo-300">Vertical Moves</p>
+            <p id="vertMovesLeft" class="text-xl font-extrabold text-indigo-200">36</p>
+          </div>
+          <div class="bg-slate-900/80 p-2.5 rounded-xl border border-slate-700/50">
+            <p class="text-[10px] uppercase font-bold text-amber-300">Horizontal Moves</p>
+            <p id="horizMovesLeft" class="text-xl font-extrabold text-amber-200">36</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center: Interactive Game Board Canvas Area -->
+    <div class="flex-grow flex flex-col items-center justify-center w-full max-w-[650px]">
+      
+      <!-- Board Outer Frame -->
+      <div class="w-full p-4 md:p-6 rounded-3xl bg-slate-800/90 border border-slate-700/80 shadow-2xl flex flex-col items-center">
+        
+        <!-- Canvas Wrapper for precise aspect ratio & grid superposition -->
+        <div class="relative w-full aspect-square max-w-[560px] board-surface rounded-2xl p-4 border-4 border-amber-900/60 shadow-2xl overflow-hidden cursor-pointer" id="boardContainer">
+          
+          <!-- Interactive SVG / Canvas Hybrid layer -->
+          <svg id="boardSvg" class="w-full h-full block" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet">
+            <!-- Dynamic SVG content (grid lines, dominoes, ghost previews, stones) rendered via JS -->
+          </svg>
+
+        </div>
+
+        <!-- Board Footer status text -->
+        <div class="w-full mt-4 flex items-center justify-between text-xs text-slate-400 px-2">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Grid: 9x9 Cells (Dominoes) & 10x10 Intersections (Stones)
+          </span>
+          <span id="hoverCoordinatesText" class="font-mono text-slate-300">Hover board</span>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- Right Sidebar: Move History & Game Log -->
+    <aside class="w-full lg:w-72 flex flex-col gap-4">
+      <div class="bg-slate-800 border border-slate-700/80 rounded-2xl p-4 shadow-xl flex flex-col h-[520px]">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center justify-between">
+          <span>Move History</span>
+          <span id="moveCountBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">0 Moves</span>
+        </h2>
+
+        <div id="moveLogContainer" class="flex-grow overflow-y-auto space-y-2 pr-1 font-mono text-xs">
+          <div class="text-slate-500 italic text-center py-8">Game started. Make a move on the board!</div>
+        </div>
+
+        <button id="clearLogBtn" class="mt-3 text-[11px] text-slate-400 hover:text-slate-200 text-center w-full transition">
+          Clear History
+        </button>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- Rules Modal Dialog -->
+  <div id="rulesModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-800 border border-slate-700 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+      <button id="closeRulesBtn" class="absolute top-4 right-4 text-slate-400 hover:text-white p-2 rounded-full hover:bg-slate-700 transition">
+        ✕
+      </button>
+
+      <h2 class="text-xl font-bold text-white mb-2 flex items-center gap-2">
+        <span>☯ Dual Board Game Mechanics</span>
+      </h2>
+      <p class="text-xs text-slate-400 mb-4">How Go and Domineering co-exist on a single geometric grid.</p>
+
+      <div class="space-y-4 text-xs text-slate-300 leading-relaxed">
+        <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700/60">
+          <h3 class="font-bold text-amber-300 text-sm mb-1">1. Grid Duality</h3>
+          <p>
+            A 9×9 grid of square cells naturally forms a 10×10 grid of line intersections!
+            Because <strong>Go</strong> is played on intersections and <strong>Domineering</strong> is played on square cells, both matches take place on the exact same physical board without overlapping.
+          </p>
+        </div>
+
+        <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700/60">
+          <h3 class="font-bold text-indigo-300 text-sm mb-1">2. Domineering Rules</h3>
+          <p>
+            - Played on the <strong>9×9 cells</strong>.<br>
+            - <strong>Vertical Player (Blue)</strong> places 1×2 vertical dominoes covering 2 vertically adjacent cells.<br>
+            - <strong>Horizontal Player (Red)</strong> places 2×1 horizontal dominoes covering 2 horizontally adjacent cells.<br>
+            - Dominoes cannot overlap. First player with no available legal move loses!
+          </p>
+        </div>
+
+        <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-700/60">
+          <h3 class="font-bold text-amber-300 text-sm mb-1">3. Go Rules</h3>
+          <p>
+            - Played on the <strong>10×10 line intersections</strong>.<br>
+            - Alternating Black & White stone placement.<br>
+            - Automatic capturing: When a group of connected stones loses all adjacent empty intersections (liberties), it is captured and removed from the board.
+          </p>
+        </div>
+
+        <div class="bg-indigo-950/40 p-3 rounded-xl border border-indigo-700/50">
+          <h3 class="font-bold text-indigo-200 text-sm mb-1">4. Play Modes</h3>
+          <p>
+            - <strong>Dual Sync:</strong> Turns alternate between Go and Domineering.<br>
+            - <strong>Go / Domineering Only:</strong> Focus strictly on one game at a time.
+          </p>
+        </div>
+      </div>
+
+      <button id="gotItRulesBtn" class="mt-6 w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl transition shadow-lg">
+        Got It, Let's Play!
+      </button>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="gameOverModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-800 border border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center space-y-4">
+      <div class="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-3xl mx-auto border border-amber-500/30">
+        🏆
+      </div>
+      <h2 id="gameOverTitle" class="text-2xl font-black text-white">Game Over!</h2>
+      <p id="gameOverDesc" class="text-sm text-slate-300">A player has won the match.</p>
+
+      <div class="pt-2 flex gap-3">
+        <button id="closeGameOverBtn" class="flex-1 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold text-xs rounded-xl transition">
+          Dismiss
+        </button>
+        <button id="modalResetBtn" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl transition shadow-lg">
+          New Game
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="bg-slate-950 border-t border-slate-800 py-3 text-center text-xs text-slate-500">
+    Dual-Game Engine &copy; Dual Go + Domineering Interactive Simulator
+  </footer>
+
+  <script>
+    // --- AUDIO SYNTHESIZER (Web Audio API) ---
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) this.ctx = new AudioContext();
+        }
+      }
+
+      playStone() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(120, this.ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.09);
+      }
+
+      playDomino() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(380, this.ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.13);
+      }
+
+      playCapture() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.2);
+        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.21);
+      }
+    }
+
+    const sound = new SoundFX();
+
+    // --- GAME CONSTANTS & STATE ---
+    const GO_SIZE = 10;   // 10x10 intersections
+    const DOM_SIZE = 9;   // 9x9 square cells
+
+    // State Objects
+    let goGrid = [];        // 10x10: null, 'B', or 'W'
+    let domGrid = [];       // 9x9: null, 'V', or 'H'
+    
+    let activeMode = 'dual'; // 'dual', 'go', 'dom'
+    let dualSubTurn = 'go';  // In dual mode, switches between 'go' and 'dom'
+    
+    let goTurn = 'B';        // 'B' or 'W'
+    let domTurn = 'V';       // 'V' (Vertical) or 'H' (Horizontal)
+
+    let goCaptures = { B: 0, W: 0 };
+    let moveHistory = [];
+    let hoveredElement = null; // { type: 'intersection'|'cell', r, c }
+
+    let showGoLayer = true;
+    let showDomLayer = true;
+
+    // --- STREAMING_CHUNK:Implementing board logic, initialization, and render pipeline... ---
+    // Initialize grids
+    function initGame() {
+      goGrid = Array(GO_SIZE).fill(null).map(() => Array(GO_SIZE).fill(null));
+      domGrid = Array(DOM_SIZE).fill(null).map(() => Array(DOM_SIZE).fill(null));
+      
+      goTurn = 'B';
+      domTurn = 'V';
+      dualSubTurn = 'go';
+      goCaptures = { B: 0, W: 0 };
+      moveHistory = [];
+
+      updateUI();
+      renderBoard();
+      logMessage('Game initialized. Dual mode ready.', 'system');
+    }
+
+    // SVG Board Renderer
+    const svg = document.getElementById('boardSvg');
+
+    function renderBoard() {
+      svg.innerHTML = ''; // Clear SVG canvas
+
+      // Dimensions within SVG 1000x1000 viewbox
+      const padding = 70;
+      const boardWidth = 1000 - padding * 2;
+      const cellSize = boardWidth / DOM_SIZE; // ~97.77px per cell
+      
+      // 1. Draw 9x9 Square Cells (Domineering background grid)
+      const cellsGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      cellsGroup.setAttribute('id', 'domCellsGroup');
+
+      for (let r = 0; r < DOM_SIZE; r++) {
+        for (let c = 0; c < DOM_SIZE; c++) {
+          const x = padding + c * cellSize;
+          const y = padding + r * cellSize;
+
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('x', x);
+          rect.setAttribute('y', y);
+          rect.setAttribute('width', cellSize);
+          rect.setAttribute('height', cellSize);
+          rect.setAttribute('fill', 'rgba(0,0,0,0.03)');
+          rect.setAttribute('stroke', 'rgba(120, 53, 15, 0.25)');
+          rect.setAttribute('stroke-width', '1');
+          rect.setAttribute('data-cell-r', r);
+          rect.setAttribute('data-cell-c', c);
+
+          cellsGroup.appendChild(rect);
+        }
+      }
+      svg.appendChild(cellsGroup);
+
+      // 2. Draw 10x10 Intersection Lines (Go Grid)
+      const linesGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      linesGroup.setAttribute('id', 'goLinesGroup');
+
+      for (let i = 0; i < GO_SIZE; i++) {
+        const pos = padding + i * cellSize;
+
+        // Vertical line
+        const vLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        vLine.setAttribute('x1', pos);
+        vLine.setAttribute('y1', padding);
+        vLine.setAttribute('x2', pos);
+        vLine.setAttribute('y2', padding + DOM_SIZE * cellSize);
+        vLine.setAttribute('stroke', '#451a03');
+        vLine.setAttribute('stroke-width', '2.5');
+        linesGroup.appendChild(vLine);
+
+        // Horizontal line
+        const hLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        hLine.setAttribute('x1', padding);
+        hLine.setAttribute('y1', pos);
+        hLine.setAttribute('x2', padding + DOM_SIZE * cellSize);
+        hLine.setAttribute('y2', pos);
+        hLine.setAttribute('stroke', '#451a03');
+        hLine.setAttribute('stroke-width', '2.5');
+        linesGroup.appendChild(hLine);
+      }
+
+      // Go Star Points (Hoshi) for 10x10 board (e.g. at intersections 2, 7)
+      const starPoints = [[2,2], [2,7], [7,2], [7,7]];
+      starPoints.forEach(([r, c]) => {
+        const cx = padding + c * cellSize;
+        const cy = padding + r * cellSize;
+        const star = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        star.setAttribute('cx', cx);
+        star.setAttribute('cy', cy);
+        star.setAttribute('r', '5');
+        star.setAttribute('fill', '#451a03');
+        linesGroup.appendChild(star);
+      });
+
+      svg.appendChild(linesGroup);
+
+      // 3. Render Domineering Tiles Layer
+      if (showDomLayer) {
+        const dominoesGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        dominoesGroup.setAttribute('id', 'dominoesGroup');
+
+        for (let r = 0; r < DOM_SIZE; r++) {
+          for (let c = 0; c < DOM_SIZE; c++) {
+            const tile = domGrid[r][c];
+
+            // Anchor cells ('V' vertical, 'H' horizontal) draw the domino;
+            // continuation cells ('v', 'h') draw nothing.
+            if (tile === 'V') {
+              const x = padding + c * cellSize + 4;
+              const y = padding + r * cellSize + 4;
+              const w = cellSize - 8;
+              const h = cellSize * 2 - 8;
+
+              const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+              rect.setAttribute('x', x);
+              rect.setAttribute('y', y);
+              rect.setAttribute('width', w);
+              rect.setAttribute('height', h);
+              rect.setAttribute('rx', '12');
+              rect.setAttribute('fill', 'url(#vDominoGrad)');
+              rect.setAttribute('stroke', '#312e81');
+              rect.setAttribute('stroke-width', '3');
+              rect.setAttribute('class', 'domino-tile opacity-90 shadow-lg');
+              dominoesGroup.appendChild(rect);
+            } else if (tile === 'H') {
+              const x = padding + c * cellSize + 4;
+              const y = padding + r * cellSize + 4;
+              const w = cellSize * 2 - 8;
+              const h = cellSize - 8;
+
+              const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+              rect.setAttribute('x', x);
+              rect.setAttribute('y', y);
+              rect.setAttribute('width', w);
+              rect.setAttribute('height', h);
+              rect.setAttribute('rx', '12');
+              rect.setAttribute('fill', 'url(#hDominoGrad)');
+              rect.setAttribute('stroke', '#78350f');
+              rect.setAttribute('stroke-width', '3');
+              rect.setAttribute('class', 'domino-tile opacity-90 shadow-lg');
+              dominoesGroup.appendChild(rect);
+            }
+          }
+        }
+        svg.appendChild(dominoesGroup);
+      }
+
+      // Add Gradient Definitions
+      const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      defs.innerHTML = `
+        <linearGradient id="vDominoGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#6366f1" />
+          <stop offset="100%" stop-color="#4338ca" />
+        </linearGradient>
+        <linearGradient id="hDominoGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#f59e0b" />
+          <stop offset="100%" stop-color="#d97706" />
+        </linearGradient>
+        <radialGradient id="blackStoneGrad" cx="35%" cy="35%" r="65%">
+          <stop offset="0%" stop-color="#555" />
+          <stop offset="50%" stop-color="#111" />
+          <stop offset="100%" stop-color="#000" />
+        </radialGradient>
+        <radialGradient id="whiteStoneGrad" cx="35%" cy="35%" r="65%">
+          <stop offset="0%" stop-color="#ffffff" />
+          <stop offset="70%" stop-color="#e2e8f0" />
+          <stop offset="100%" stop-color="#cbd5e1" />
+        </radialGradient>
+      `;
+      svg.appendChild(defs);
+
+      // 4. Render Go Stones Layer
+      if (showGoLayer) {
+        const stonesGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        stonesGroup.setAttribute('id', 'goStonesGroup');
+
+        for (let r = 0; r < GO_SIZE; r++) {
+          for (let c = 0; c < GO_SIZE; c++) {
+            const stone = goGrid[r][c];
+            if (stone) {
+              const cx = padding + c * cellSize;
+              const cy = padding + r * cellSize;
+              const radius = cellSize * 0.42; // Stone size relative to cell
+
+              const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+              circle.setAttribute('cx', cx);
+              circle.setAttribute('cy', cy);
+              circle.setAttribute('r', radius);
+              circle.setAttribute('fill', stone === 'B' ? 'url(#blackStoneGrad)' : 'url(#whiteStoneGrad)');
+              circle.setAttribute('stroke', stone === 'B' ? '#000' : '#94a3b8');
+              circle.setAttribute('stroke-width', '1.5');
+              circle.setAttribute('class', 'stone filter drop-shadow-md');
+              stonesGroup.appendChild(circle);
+            }
+          }
+        }
+        svg.appendChild(stonesGroup);
+      }
+
+      // 5. Ghost Hover Preview Layer
+      renderGhostHover(padding, cellSize);
+    }
+
+    // Render Ghost preview for current active move
+    function renderGhostHover(padding, cellSize) {
+      if (!hoveredElement) return;
+
+      const currentTurnType = getActiveTurnType();
+
+      if (currentTurnType === 'go' && hoveredElement.type === 'intersection') {
+        const { r, c } = hoveredElement;
+        if (r >= 0 && r < GO_SIZE && c >= 0 && c < GO_SIZE && !goGrid[r][c]) {
+          const cx = padding + c * cellSize;
+          const cy = padding + r * cellSize;
+          const radius = cellSize * 0.42;
+
+          const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          ghost.setAttribute('cx', cx);
+          ghost.setAttribute('cy', cy);
+          ghost.setAttribute('r', radius);
+          ghost.setAttribute('fill', goTurn === 'B' ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.6)');
+          ghost.setAttribute('stroke', goTurn === 'B' ? '#000' : '#fff');
+          ghost.setAttribute('stroke-dasharray', '3,3');
+          ghost.setAttribute('stroke-width', '2');
+          ghost.setAttribute('pointer-events', 'none');
+          svg.appendChild(ghost);
+        }
+      } else if (currentTurnType === 'dom' && hoveredElement.type === 'cell') {
+        const { r, c } = hoveredElement;
+        const isVert = domTurn === 'V';
+
+        if (isValidDominoPlacement(r, c, isVert)) {
+          const x = padding + c * cellSize + 4;
+          const y = padding + r * cellSize + 4;
+          const w = isVert ? cellSize - 8 : cellSize * 2 - 8;
+          const h = isVert ? cellSize * 2 - 8 : cellSize - 8;
+
+          const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          ghost.setAttribute('x', x);
+          ghost.setAttribute('y', y);
+          ghost.setAttribute('width', w);
+          ghost.setAttribute('height', h);
+          ghost.setAttribute('rx', '12');
+          ghost.setAttribute('fill', isVert ? 'rgba(99, 102, 241, 0.4)' : 'rgba(245, 158, 11, 0.4)');
+          ghost.setAttribute('stroke', isVert ? '#6366f1' : '#f59e0b');
+          ghost.setAttribute('stroke-width', '2');
+          ghost.setAttribute('stroke-dasharray', '4,4');
+          ghost.setAttribute('pointer-events', 'none');
+          svg.appendChild(ghost);
+        }
+      }
+    }
+
+    // Helper: Get active game turn based on mode
+    function getActiveTurnType() {
+      if (activeMode === 'go') return 'go';
+      if (activeMode === 'dom') return 'dom';
+      return dualSubTurn; // In 'dual' mode, alternates 'go' and 'dom'
+    }
+
+    // --- STREAMING_CHUNK:Implementing Go rule engine (liberties, groups, captures)... ---
+    // GO ENGINE LOGIC
+    function playGoStone(r, c) {
+      if (goGrid[r][c] !== null) return false;
+
+      const color = goTurn;
+      const opponentColor = color === 'B' ? 'W' : 'B';
+
+      // 1. Temporarily place stone
+      goGrid[r][c] = color;
+
+      // 2. Check for captures of adjacent opponent stone groups
+      const neighbors = getAdjacentIntersections(r, c);
+      let capturedStones = [];
+
+      neighbors.forEach(([nr, nc]) => {
+        if (goGrid[nr][nc] === opponentColor) {
+          const group = getGroupAt(nr, nc, opponentColor);
+          if (group.liberties.length === 0) {
+            capturedStones = capturedStones.concat(group.stones);
+          }
+        }
+      });
+
+      // 3. Remove captured opponent stones
+      if (capturedStones.length > 0) {
+        capturedStones.forEach(([kr, kc]) => {
+          goGrid[kr][kc] = null;
+        });
+        goCaptures[color] += capturedStones.length;
+        sound.playCapture();
+      } else {
+        // 4. Suicide rule check: If no captures were made, check if placed stone has liberties
+        const ownGroup = getGroupAt(r, c, color);
+        if (ownGroup.liberties.length === 0) {
+          // Revert move
+          goGrid[r][c] = null;
+          logMessage(`Invalid Go move: Suicide move at (${r}, ${c})!`, 'warning');
+          return false;
+        }
+        sound.playStone();
+      }
+
+      // Record History
+      logMessage(`Go: ${color === 'B' ? 'Black' : 'White'} placed at (${r}, ${c})${capturedStones.length ? ` [Captured ${capturedStones.length}]` : ''}`, 'go');
+
+      // Toggle Turn
+      goTurn = goTurn === 'B' ? 'W' : 'B';
+
+      if (activeMode === 'dual') {
+        dualSubTurn = 'dom';
+      }
+
+      updateUI();
+      renderBoard();
+      checkDomineeringGameOver(); // Check if Domineering player has moves left
+      return true;
+    }
+
+    // Calculate Go Group & Liberties
+    function getGroupAt(r, c, color) {
+      const visited = Array(GO_SIZE).fill(null).map(() => Array(GO_SIZE).fill(false));
+      const stones = [];
+      const liberties = new Set();
+
+      function dfs(currR, currC) {
+        visited[currR][currC] = true;
+        stones.push([currR, currC]);
+
+        const adj = getAdjacentIntersections(currR, currC);
+        adj.forEach(([nr, nc]) => {
+          if (goGrid[nr][nc] === null) {
+            liberties.add(`${nr},${nc}`);
+          } else if (goGrid[nr][nc] === color && !visited[nr][nc]) {
+            dfs(nr, nc);
+          }
+        });
+      }
+
+      dfs(r, c);
+      return { stones, liberties: Array.from(liberties) };
+    }
+
+    function getAdjacentIntersections(r, c) {
+      const adj = [];
+      if (r > 0) adj.push([r - 1, c]);
+      if (r < GO_SIZE - 1) adj.push([r + 1, c]);
+      if (c > 0) adj.push([r, c - 1]);
+      if (c < GO_SIZE - 1) adj.push([r, c + 1]);
+      return adj;
+    }
+
+    // --- STREAMING_CHUNK:Implementing Domineering rule engine and valid placement logic... ---
+    // DOMINEERING ENGINE LOGIC
+    function isValidDominoPlacement(r, c, isVert) {
+      if (isVert) {
+        if (r >= DOM_SIZE - 1) return false;
+        return domGrid[r][c] === null && domGrid[r + 1][c] === null;
+      } else {
+        if (c >= DOM_SIZE - 1) return false;
+        return domGrid[r][c] === null && domGrid[r][c + 1] === null;
+      }
+    }
+
+    function playDomino(r, c) {
+      const isVert = domTurn === 'V';
+
+      if (!isValidDominoPlacement(r, c, isVert)) return false;
+
+      if (isVert) {
+        domGrid[r][c] = 'V';
+        domGrid[r + 1][c] = 'v';
+      } else {
+        domGrid[r][c] = 'H';
+        domGrid[r][c + 1] = 'h';
+      }
+
+      sound.playDomino();
+      logMessage(`Domineering: ${isVert ? 'Vertical (Blue)' : 'Horizontal (Red)'} covered [${r},${c}]`, 'dom');
+
+      // Toggle Domineering turn
+      domTurn = domTurn === 'V' ? 'H' : 'V';
+
+      if (activeMode === 'dual') {
+        dualSubTurn = 'go';
+      }
+
+      updateUI();
+      renderBoard();
+      checkDomineeringGameOver();
+      return true;
+    }
+
+    // Check Domineering Moves Left & Game Over Condition
+    function countAvailableDominoMoves(player) {
+      let count = 0;
+      const isVert = player === 'V';
+
+      for (let r = 0; r < DOM_SIZE; r++) {
+        for (let c = 0; c < DOM_SIZE; c++) {
+          if (isValidDominoPlacement(r, c, isVert)) {
+            count++;
+          }
+        }
+      }
+      return count;
+    }
+
+    function checkDomineeringGameOver() {
+      const vMoves = countAvailableDominoMoves('V');
+      const hMoves = countAvailableDominoMoves('H');
+
+      document.getElementById('vertMovesLeft').textContent = vMoves;
+      document.getElementById('horizMovesLeft').textContent = hMoves;
+
+      const currentTurnType = getActiveTurnType();
+      if (currentTurnType === 'dom' || activeMode === 'dom' || activeMode === 'dual') {
+        if (domTurn === 'V' && vMoves === 0) {
+          triggerGameOver("Domineering Game Over!", "Horizontal Player (Red/Amber) wins! Vertical Player has no legal moves remaining.");
+        } else if (domTurn === 'H' && hMoves === 0) {
+          triggerGameOver("Domineering Game Over!", "Vertical Player (Blue) wins! Horizontal Player has no legal moves remaining.");
+        }
+      }
+    }
+
+    function triggerGameOver(title, message) {
+      document.getElementById('gameOverTitle').textContent = title;
+      document.getElementById('gameOverDesc').textContent = message;
+      document.getElementById('gameOverModal').classList.remove('hidden');
+    }
+
+    // --- STREAMING_CHUNK:Handling user interaction events, mouse hover, and board clicks... ---
+    // BOARD MOUSE & TOUCH EVENT HANDLERS
+    const boardContainer = document.getElementById('boardContainer');
+
+    boardContainer.addEventListener('mousemove', (e) => {
+      sound.init(); // Initialize audio context on first interaction
+      
+      // Map the pointer into the SVG viewBox (0..1000) so the padding and
+      // border of the surrounding frame never shift the target cell.
+      const svgRect = svg.getBoundingClientRect();
+      const scale = 1000 / Math.min(svgRect.width, svgRect.height);
+      const x = (e.clientX - svgRect.left) * scale + (Math.max(svgRect.width, svgRect.height) === svgRect.width ? 0 : (svgRect.width - svgRect.height) / 2 * scale);
+      const y = (e.clientY - svgRect.top) * scale + (Math.max(svgRect.width, svgRect.height) === svgRect.height ? 0 : (svgRect.height - svgRect.width) / 2 * scale);
+
+      const padding = 70;
+      const cellSize = (1000 - padding * 2) / DOM_SIZE;
+
+      const relativeX = x - padding;
+      const relativeY = y - padding;
+
+      // Determine hover coordinate text
+      const cGo = Math.round(relativeX / cellSize);
+      const rGo = Math.round(relativeY / cellSize);
+
+      const cDom = Math.floor(relativeX / cellSize);
+      const rDom = Math.floor(relativeY / cellSize);
+
+      const activeTurn = getActiveTurnType();
+
+      if (activeTurn === 'go') {
+        if (rGo >= 0 && rGo < GO_SIZE && cGo >= 0 && cGo < GO_SIZE) {
+          hoveredElement = { type: 'intersection', r: rGo, c: cGo };
+          document.getElementById('hoverCoordinatesText').textContent = `Go Intersection: (${rGo}, ${cGo})`;
+        } else {
+          hoveredElement = null;
+        }
+      } else {
+        if (rDom >= 0 && rDom < DOM_SIZE && cDom >= 0 && cDom < DOM_SIZE) {
+          hoveredElement = { type: 'cell', r: rDom, c: cDom };
+          document.getElementById('hoverCoordinatesText').textContent = `Domineering Cell: [${rDom}, ${cDom}]`;
+        } else {
+          hoveredElement = null;
+        }
+      }
+
+      renderBoard();
+    });
+
+    boardContainer.addEventListener('mouseleave', () => {
+      hoveredElement = null;
+      document.getElementById('hoverCoordinatesText').textContent = 'Hover board';
+      renderBoard();
+    });
+
+    boardContainer.addEventListener('click', () => {
+      if (!hoveredElement) return;
+
+      const activeTurn = getActiveTurnType();
+
+      if (activeTurn === 'go' && hoveredElement.type === 'intersection') {
+        playGoStone(hoveredElement.r, hoveredElement.c);
+      } else if (activeTurn === 'dom' && hoveredElement.type === 'cell') {
+        playDomino(hoveredElement.r, hoveredElement.c);
+      }
+    });
+
+    // Pass Go Turn
+    document.getElementById('passGoBtn').addEventListener('click', () => {
+      logMessage(`Go: ${goTurn === 'B' ? 'Black' : 'White'} passed their turn.`, 'go');
+      goTurn = goTurn === 'B' ? 'W' : 'B';
+      if (activeMode === 'dual') {
+        dualSubTurn = 'dom';
+      }
+      updateUI();
+      renderBoard();
+    });
+
+    // Mode Selection Buttons
+    const modeGoBtn = document.getElementById('modeGoBtn');
+    const modeDualBtn = document.getElementById('modeDualBtn');
+    const modeDomBtn = document.getElementById('modeDomBtn');
+
+    function setMode(mode) {
+      activeMode = mode;
+      
+      [modeGoBtn, modeDualBtn, modeDomBtn].forEach(btn => {
+        btn.classList.remove('bg-indigo-600', 'text-white', 'shadow');
+        btn.classList.add('text-slate-400');
+      });
+
+      if (mode === 'go') {
+        modeGoBtn.classList.add('bg-indigo-600', 'text-white', 'shadow');
+        document.getElementById('turnModeBadge').textContent = 'Go Mode';
+      } else if (mode === 'dom') {
+        modeDomBtn.classList.add('bg-indigo-600', 'text-white', 'shadow');
+        document.getElementById('turnModeBadge').textContent = 'Domineering Mode';
+      } else {
+        modeDualBtn.classList.add('bg-indigo-600', 'text-white', 'shadow');
+        document.getElementById('turnModeBadge').textContent = 'Dual Sync';
+      }
+
+      updateUI();
+      renderBoard();
+    }
+
+    modeGoBtn.addEventListener('click', () => setMode('go'));
+    modeDualBtn.addEventListener('click', () => setMode('dual'));
+    modeDomBtn.addEventListener('click', () => setMode('dom'));
+
+    // Layer Visibility Checkboxes
+    document.getElementById('toggleGoLayer').addEventListener('change', (e) => {
+      showGoLayer = e.target.checked;
+      renderBoard();
+    });
+
+    document.getElementById('toggleDomLayer').addEventListener('change', (e) => {
+      showDomLayer = e.target.checked;
+      renderBoard();
+    });
+
+    // Modals Handlers
+    document.getElementById('rulesBtn').addEventListener('click', () => {
+      document.getElementById('rulesModal').classList.remove('hidden');
+    });
+    document.getElementById('closeRulesBtn').addEventListener('click', () => {
+      document.getElementById('rulesModal').classList.add('hidden');
+    });
+    document.getElementById('gotItRulesBtn').addEventListener('click', () => {
+      document.getElementById('rulesModal').classList.add('hidden');
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', initGame);
+    document.getElementById('modalResetBtn').addEventListener('click', () => {
+      document.getElementById('gameOverModal').classList.add('hidden');
+      initGame();
+    });
+    document.getElementById('closeGameOverBtn').addEventListener('click', () => {
+      document.getElementById('gameOverModal').classList.add('hidden');
+    });
+
+    // --- STREAMING_CHUNK:Updating UI components and move history logging... ---
+    // UI Refresh Function
+    function updateUI() {
+      // Go Status UI
+      const goTurnIndicator = document.getElementById('goTurnIndicator');
+      const goTurnText = document.getElementById('goTurnText');
+      const goBadge = document.getElementById('goStatusBadge');
+
+      if (goTurn === 'B') {
+        goTurnIndicator.className = 'w-4 h-4 rounded-full border border-slate-400 bg-black inline-block shadow-sm';
+        goTurnText.textContent = 'Black';
+      } else {
+        goTurnIndicator.className = 'w-4 h-4 rounded-full border border-slate-400 bg-white inline-block shadow-sm';
+        goTurnText.textContent = 'White';
+      }
+
+      // Domineering Status UI
+      const domTurnIndicator = document.getElementById('domTurnIndicator');
+      const domTurnText = document.getElementById('domTurnText');
+      const domBadge = document.getElementById('domStatusBadge');
+
+      if (domTurn === 'V') {
+        domTurnIndicator.className = 'w-3 h-5 rounded-sm bg-indigo-500 inline-block shadow-sm';
+        domTurnText.textContent = 'Vertical (Blue)';
+        domTurnText.className = 'text-xs font-semibold text-indigo-300';
+      } else {
+        domTurnIndicator.className = 'w-5 h-3 rounded-sm bg-amber-500 inline-block shadow-sm';
+        domTurnText.textContent = 'Horizontal (Red)';
+        domTurnText.className = 'text-xs font-semibold text-amber-300';
+      }
+
+      // Active Badge Highlighting
+      const activeTurn = getActiveTurnType();
+
+      if (activeTurn === 'go') {
+        goBadge.classList.add('bg-amber-500/20', 'border', 'border-amber-500/40');
+        domBadge.classList.remove('bg-indigo-500/20', 'border', 'border-indigo-500/40');
+      } else {
+        domBadge.classList.add('bg-indigo-500/20', 'border', 'border-indigo-500/40');
+        goBadge.classList.remove('bg-amber-500/20', 'border', 'border-amber-500/40');
+      }
+
+      // Score Display
+      document.getElementById('blackCaptures').textContent = goCaptures.B;
+      document.getElementById('whiteCaptures').textContent = goCaptures.W;
+    }
+
+    // Move History Logger
+    function logMessage(msg, type = 'system') {
+      const logContainer = document.getElementById('moveLogContainer');
+      if (moveHistory.length === 0) logContainer.innerHTML = '';
+
+      moveHistory.push({ msg, type });
+      document.getElementById('moveCountBadge').textContent = `${moveHistory.length} Moves`;
+
+      const entry = document.createElement('div');
+      entry.className = 'px-2.5 py-1.5 rounded-lg border text-[11px] leading-tight flex items-start gap-1.5';
+
+      if (type === 'go') {
+        entry.className += ' bg-amber-950/40 border-amber-800/40 text-amber-200';
+      } else if (type === 'dom') {
+        entry.className += ' bg-indigo-950/40 border-indigo-800/40 text-indigo-200';
+      } else if (type === 'warning') {
+        entry.className += ' bg-rose-950/50 border-rose-800/50 text-rose-300';
+      } else {
+        entry.className += ' bg-slate-900 border-slate-700/50 text-slate-400';
+      }
+
+      entry.textContent = msg;
+      logContainer.appendChild(entry);
+      logContainer.scrollTop = logContainer.scrollHeight;
+    }
+
+    document.getElementById('clearLogBtn').addEventListener('click', () => {
+      moveHistory = [];
+      document.getElementById('moveLogContainer').innerHTML = '<div class="text-slate-500 italic text-center py-8">Log cleared.</div>';
+      document.getElementById('moveCountBadge').textContent = '0 Moves';
+    });
+
+    // Initialize Game on Load
+    window.onload = () => {
+      initGame();
+    };
+  </script>
+</body>
+</html>
